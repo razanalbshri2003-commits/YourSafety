@@ -10,17 +10,18 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
 
         html, body, [class*="css"] {
-            font-family: 'IBM Plex Sans Arabic', sans-serif;
+            font-family: 'Almarai', 'IBM Plex Sans Arabic', sans-serif;
             direction: RTL;
             text-align: right;
         }
 
+        /* خلفية التطبيق الكحلية-البترولية الداكنة */
         .stApp {
-            background-color: #F7F3EB;
-            color: #1E293B;
+            background: radial-gradient(circle at 80% 15%, #164963 0%, #0B253A 48%, #071726 100%);
+            color: #E6F1F5;
         }
 
         .block-container {
@@ -29,79 +30,153 @@ st.markdown(
             max-width: 1120px;
         }
 
-        .hero-box {
-            background: linear-gradient(135deg, #0B3C5D 0%, #145374 100%);
-            color: #FFFFFF;
-            border-radius: 20px;
-            padding: 28px 32px;
-            margin-bottom: 22px;
-            text-align: right;
-            box-shadow: 0 10px 25px rgba(11, 60, 93, 0.10);
-        }
-
-        .hero-box h1 {
-            color: #FFFFFF;
-            font-size: 27px;
-            font-weight: 700;
-            margin: 0 0 8px 0;
-            text-align: right;
-        }
-
-        .hero-box p {
-            color: #E2E8F0;
-            font-size: 15px;
-            margin: 0;
-            text-align: right;
-            line-height: 1.7;
+        /* النصوص الكبيرة والعناوين */
+        h1, h2, h3, .hero-box h1, .right-heading {
+            font-family: 'Almarai', 'IBM Plex Sans Arabic', sans-serif;
+            font-weight: 800 !important;
+            color: #EAF6FA !important;
+            letter-spacing: -0.2px;
         }
 
         .right-heading {
             text-align: right;
-            font-size: 20px;
-            font-weight: 700;
-            color: #0F172A;
-            margin: 14px 0 10px 0;
+            font-size: 23px !important;
+            margin: 16px 0 12px 0;
         }
 
-        .stTextArea textarea {
-            background-color: #FFFDF9 !important;
-            border: 1px solid #DDD3BE !important;
-            border-radius: 12px !important;
-            font-size: 15px !important;
-            color: #1E293B !important;
+        /* النصوص الصغيرة والوصفية */
+        p, li, span, label, .stMarkdown p, .stMarkdown li {
+            font-family: 'IBM Plex Sans Arabic', 'Almarai', sans-serif;
+            font-size: 14.5px;
+            font-weight: 400;
+            line-height: 1.75;
+            color: #CFE2EA;
         }
 
-        .result-box {
-            background-color: #FFFDF9;
-            border: 1px solid #E6DEC8;
-            border-right: 5px solid #0B3C5D;
+        /* البوكس العلوي بنفس هوية الكارت والحدود */
+        .hero-box {
+            background: linear-gradient(145deg, rgba(43, 84, 102, 0.78) 0%, rgba(25, 58, 75, 0.86) 100%);
+            border: 1.5px solid rgba(114, 198, 214, 0.45);
+            border-radius: 26px;
+            padding: 28px 32px;
+            margin-bottom: 22px;
+            text-align: right;
+            box-shadow: 0 12px 28px rgba(3, 12, 22, 0.35);
+        }
+
+        .hero-box h1 {
+            font-size: 30px !important;
+            margin: 0 0 10px 0;
+            text-align: right;
+        }
+
+        .hero-box p {
+            font-size: 15px;
+            margin: 0;
+            text-align: right;
+            color: #DCECF2;
+        }
+
+        /* تنسيق التبويبات */
+        .stTabs [data-baseweb="tab-list"] {
+            gap: 10px;
+            background-color: rgba(16, 41, 61, 0.7);
+            padding: 8px;
             border-radius: 16px;
-            padding: 20px 24px;
+            border: 1px solid rgba(114, 198, 214, 0.25);
+        }
+
+        .stTabs [data-baseweb="tab"] {
+            border-radius: 12px;
+            color: #B9D4DF;
+            font-weight: 700;
+            font-size: 15px;
+            padding: 8px 18px;
+        }
+
+        .stTabs [aria-selected="true"] {
+            background-color: rgba(52, 104, 124, 0.85) !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(125, 211, 227, 0.55) !important;
+        }
+
+        /* صندوق إدخال النص بنفس لون وحدود البوكس في التصميم */
+        /* صندوق إدخال النص أبيض بحدود واضحة وكتابة غامقة */
+        .stTextArea textarea {
+            background-color: #FFFFFF !important;
+            border: 1.5px solid rgba(114, 198, 214, 0.75) !important;
+            border-radius: 20px !important;
+            font-family: 'IBM Plex Sans Arabic', sans-serif !important;
+            font-size: 14.5px !important;
+            color: #0B253A !important;
+            padding: 14px 16px !important;
+        }
+
+        .stTextArea textarea::placeholder {
+            color: #64748B !important;
+            font-size: 14px !important;
+        }
+
+        .stTextArea textarea:focus {
+            border-color: #2D6880 !important;
+            box-shadow: 0 0 0 2px rgba(103, 203, 224, 0.35) !important;
+        }
+        /* قائمة الأمثلة الجاهزة */
+        div[data-baseweb="select"] > div {
+            background-color: rgba(45, 86, 104, 0.65) !important;
+            border: 1.5px solid rgba(114, 198, 214, 0.45) !important;
+            border-radius: 14px !important;
+            color: #EFF8FB !important;
+            font-size: 14.5px !important;
+        }
+
+        /* رفع الصور */
+        [data-testid="stFileUploaderDropzone"] {
+            background-color: rgba(45, 86, 104, 0.55) !important;
+            border: 1.5px dashed rgba(121, 212, 230, 0.55) !important;
+            border-radius: 20px !important;
+        }
+
+        /* بوكس النتيجة بحدود كاملة واضحة */
+        .result-box {
+            background: linear-gradient(145deg, rgba(45, 86, 104, 0.72) 0%, rgba(27, 61, 78, 0.84) 100%);
+            border: 1.5px solid rgba(121, 212, 230, 0.5);
+            border-right: 6px solid #67CBE0;
+            border-radius: 22px;
+            padding: 22px 26px;
             margin-top: 16px;
             text-align: right;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 10px 24px rgba(3, 12, 22, 0.28);
         }
 
         .result-box h4 {
-            margin: 0 0 10px 0;
-            font-size: 18px;
-            font-weight: 700;
-            color: #0B3C5D;
+            font-family: 'Almarai', 'IBM Plex Sans Arabic', sans-serif;
+            margin: 0 0 12px 0;
+            font-size: 21px;
+            font-weight: 800;
+            color: #EAF7FB;
+        }
+
+        .result-box p, .result-box li {
+            font-size: 14.5px;
+            color: #DCECF2;
         }
 
         .result-box strong {
             font-weight: 700;
-            color: #0F172A;
+            color: #9EE3F0;
         }
 
+        /* الأزرار */
         .stButton > button {
-            background-color: #0B3C5D;
+            background: linear-gradient(135deg, #2D6880 0%, #1F4E63 100%);
             color: #FFFFFF;
-            border: none;
-            border-radius: 12px;
+            border: 1.5px solid rgba(121, 212, 230, 0.55);
+            border-radius: 14px;
             padding: 11px 20px;
+            font-family: 'Almarai', 'IBM Plex Sans Arabic', sans-serif;
             font-size: 15px;
-            font-weight: 600;
+            font-weight: 700;
             width: 100%;
             display: flex;
             justify-content: center;
@@ -111,15 +186,16 @@ st.markdown(
         }
 
         .stButton > button:hover {
-            background-color: #092E47;
+            background: linear-gradient(135deg, #387C98 0%, #265D75 100%);
+            border-color: #9EE3F0;
             color: #FFFFFF;
         }
 
         .team-credit {
             text-align: center;
-            font-size: 14px;
+            font-size: 14.5px;
             font-weight: 700;
-            color: #475569;
+            color: #B7D3DE;
             margin-top: 34px;
         }
     </style>
@@ -278,7 +354,7 @@ with tab2:
                     unsafe_allow_html=True,
                 )
 
-st.markdown(
+st.markdown( 
     '<div class="team-credit"><strong>تم تطوير الموقع عن طريق فريق سمو</strong></div>',
     unsafe_allow_html=True,
 )

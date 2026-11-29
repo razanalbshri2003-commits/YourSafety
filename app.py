@@ -1,360 +1,508 @@
-import  streamlit as st
+import re
+import urllib.parse
+from datetime import datetime
 from PIL import Image
+import streamlit as st
 
 st.set_page_config(
     page_title="حمايتك | فحص الرسائل والصور المزيفة",
-    page_icon="🛡️",
     layout="wide",
 )
+
+if "alerts_log" not in st.session_state:
+    st.session_state["alerts_log"] = []
 
 st.markdown(
     """
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
 
-        html, body, [class*="css"] {
-            font-family: 'Almarai', 'IBM Plex Sans Arabic', sans-serif;
-            direction: RTL;
-            text-align: right;
-        }
+    html, body, [class*="css"], .stApp, [data-testid="stAppViewContainer"] {
+        font-family: 'Cairo', sans-serif !important;
+        direction: rtl !important;
+        text-align: right !important;
+        background: linear-gradient(180deg, #050b1c 0%, #091533 48%, #071129 100%) !important;
+        color: #eaf0ff !important;
+    }
 
-        /* خلفية التطبيق الكحلية-البترولية الداكنة */
-        .stApp {
-            background: radial-gradient(circle at 80% 15%, #164963 0%, #0B253A 48%, #071726 100%);
-            color: #E6F1F5;
-        }
+    [data-testid="stHeader"] {
+        background: rgba(5, 11, 28, 0.75) !important;
+    }
 
-        .block-container {
-            padding-top: 1.8rem;
-            padding-bottom: 2.5rem;
-            max-width: 1120px;
-        }
+    h1, h2, h3, h4, p, label, span, div, li {
+        color: #eaf0ff;
+    }
 
-        /* النصوص الكبيرة والعناوين */
-        h1, h2, h3, .hero-box h1, .right-heading {
-            font-family: 'Almarai', 'IBM Plex Sans Arabic', sans-serif;
-            font-weight: 800 !important;
-            color: #EAF6FA !important;
-            letter-spacing: -0.2px;
-        }
+    .navy-banner {
+        background: linear-gradient(135deg, #091638 0%, #122963 55%, #193882 100%);
+        border: 1px solid rgba(112, 156, 255, 0.35);
+        border-right: 6px solid #4c84ff;
+        border-radius: 18px;
+        padding: 24px 28px;
+        margin-bottom: 18px;
+        box-shadow: 0 12px 28px rgba(2, 6, 20, 0.55);
+    }
 
-        .right-heading {
-            text-align: right;
-            font-size: 23px !important;
-            margin: 16px 0 12px 0;
-        }
+    .navy-banner h1 {
+        margin: 0 0 6px 0;
+        font-size: 1.7rem;
+        font-weight: 800;
+        color: #ffffff !important;
+    }
 
-        /* النصوص الصغيرة والوصفية */
-        p, li, span, label, .stMarkdown p, .stMarkdown li {
-            font-family: 'IBM Plex Sans Arabic', 'Almarai', sans-serif;
-            font-size: 14.5px;
-            font-weight: 400;
-            line-height: 1.75;
-            color: #CFE2EA;
-        }
+    .navy-banner p {
+        margin: 0;
+        color: #c2d2fc !important;
+        font-size: 0.98rem;
+    }
 
-        /* البوكس العلوي بنفس هوية الكارت والحدود */
-        .hero-box {
-            background: linear-gradient(145deg, rgba(43, 84, 102, 0.78) 0%, rgba(25, 58, 75, 0.86) 100%);
-            border: 1.5px solid rgba(114, 198, 214, 0.45);
-            border-radius: 26px;
-            padding: 28px 32px;
-            margin-bottom: 22px;
-            text-align: right;
-            box-shadow: 0 12px 28px rgba(3, 12, 22, 0.35);
-        }
+    .navy-danger {
+        background: linear-gradient(135deg, #270e2b 0%, #14143b 100%);
+        border: 1px solid rgba(255, 107, 139, 0.45);
+        border-right: 6px solid #ff4d6d;
+        border-radius: 15px;
+        padding: 18px 22px;
+        margin: 14px 0;
+        box-shadow: 0 8px 22px rgba(4, 8, 24, 0.45);
+    }
 
-        .hero-box h1 {
-            font-size: 30px !important;
-            margin: 0 0 10px 0;
-            text-align: right;
-        }
+    .navy-danger h3, .navy-danger p, .navy-danger strong, .navy-danger div {
+        color: #ffe6ec !important;
+    }
 
-        .hero-box p {
-            font-size: 15px;
-            margin: 0;
-            text-align: right;
-            color: #DCECF2;
-        }
+    .navy-safe {
+        background: linear-gradient(135deg, #0b2442 0%, #0d1c3d 100%);
+        border: 1px solid rgba(77, 184, 255, 0.4);
+        border-right: 6px solid #38bdf8;
+        border-radius: 15px;
+        padding: 18px 22px;
+        margin: 14px 0;
+        box-shadow: 0 8px 22px rgba(4, 8, 24, 0.4);
+    }
 
-        /* تنسيق التبويبات */
-        .stTabs [data-baseweb="tab-list"] {
-            gap: 10px;
-            background-color: rgba(16, 41, 61, 0.7);
-            padding: 8px;
-            border-radius: 16px;
-            border: 1px solid rgba(114, 198, 214, 0.25);
-        }
+    .navy-safe strong, .navy-safe p {
+        color: #e0f4ff !important;
+    }
 
-        .stTabs [data-baseweb="tab"] {
-            border-radius: 12px;
-            color: #B9D4DF;
-            font-weight: 700;
-            font-size: 15px;
-            padding: 8px 18px;
-        }
+    .navy-son-alert {
+        background: linear-gradient(135deg, #132554 0%, #0d1a3b 100%);
+        border: 1px solid rgba(130, 168, 255, 0.48);
+        border-right: 6px solid #7aa2ff;
+        border-radius: 15px;
+        padding: 16px 20px;
+        margin: 12px 0;
+        box-shadow: 0 8px 20px rgba(3, 7, 22, 0.42);
+    }
 
-        .stTabs [aria-selected="true"] {
-            background-color: rgba(52, 104, 124, 0.85) !important;
-            color: #FFFFFF !important;
-            border: 1px solid rgba(125, 211, 227, 0.55) !important;
-        }
+    .navy-son-alert strong, .navy-son-alert span {
+        color: #edf2ff !important;
+    }
 
-        /* صندوق إدخال النص بنفس لون وحدود البوكس في التصميم */
-        /* صندوق إدخال النص أبيض بحدود واضحة وكتابة غامقة */
-        .stTextArea textarea {
-            background-color: #FFFFFF !important;
-            border: 1.5px solid rgba(114, 198, 214, 0.75) !important;
-            border-radius: 20px !important;
-            font-family: 'IBM Plex Sans Arabic', sans-serif !important;
-            font-size: 14.5px !important;
-            color: #0B253A !important;
-            padding: 14px 16px !important;
-        }
+    .sms-action-btn {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 9px 18px;
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        color: #ffffff !important;
+        text-decoration: none !important;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 0.92rem;
+        border: 1px solid rgba(165, 198, 255, 0.5);
+    }
 
-        .stTextArea textarea::placeholder {
-            color: #64748B !important;
-            font-size: 14px !important;
-        }
+    .sms-action-btn:hover {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    }
 
-        .stTextArea textarea:focus {
-            border-color: #2D6880 !important;
-            box-shadow: 0 0 0 2px rgba(103, 203, 224, 0.35) !important;
-        }
-        /* قائمة الأمثلة الجاهزة */
-        div[data-baseweb="select"] > div {
-            background-color: rgba(45, 86, 104, 0.65) !important;
-            border: 1.5px solid rgba(114, 198, 214, 0.45) !important;
-            border-radius: 14px !important;
-            color: #EFF8FB !important;
-            font-size: 14.5px !important;
-        }
+    .navy-badge {
+        display: inline-block;
+        background-color: rgba(255, 77, 109, 0.2);
+        color: #ff9eb2 !important;
+        border: 1px solid rgba(255, 107, 139, 0.48);
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.86rem;
+        font-weight: 700;
+        margin: 6px 0 2px 6px;
+    }
 
-        /* رفع الصور */
-        [data-testid="stFileUploaderDropzone"] {
-            background-color: rgba(45, 86, 104, 0.55) !important;
-            border: 1.5px dashed rgba(121, 212, 230, 0.55) !important;
-            border-radius: 20px !important;
-        }
+    .log-item {
+        background-color: rgba(11, 24, 56, 0.85);
+        border: 1px solid rgba(112, 156, 255, 0.28);
+        border-right: 4px solid #4c84ff;
+        border-radius: 12px;
+        padding: 12px 16px;
+        margin-bottom: 10px;
+    }
 
-        /* بوكس النتيجة بحدود كاملة واضحة */
-        .result-box {
-            background: linear-gradient(145deg, rgba(45, 86, 104, 0.72) 0%, rgba(27, 61, 78, 0.84) 100%);
-            border: 1.5px solid rgba(121, 212, 230, 0.5);
-            border-right: 6px solid #67CBE0;
-            border-radius: 22px;
-            padding: 22px 26px;
-            margin-top: 16px;
-            text-align: right;
-            box-shadow: 0 10px 24px rgba(3, 12, 22, 0.28);
-        }
+    .stTextInput input, .stTextArea textarea {
+        background-color: #0b1736 !important;
+        color: #f3f6ff !important;
+        border: 1px solid rgba(114, 156, 255, 0.35) !important;
+        border-radius: 12px !important;
+    }
 
-        .result-box h4 {
-            font-family: 'Almarai', 'IBM Plex Sans Arabic', sans-serif;
-            margin: 0 0 12px 0;
-            font-size: 21px;
-            font-weight: 800;
-            color: #EAF7FB;
-        }
+    .stTextInput input::placeholder, .stTextArea textarea::placeholder {
+        color: #8ea5dc !important;
+    }
 
-        .result-box p, .result-box li {
-            font-size: 14.5px;
-            color: #DCECF2;
-        }
+    [data-testid="stExpander"] {
+        background-color: rgba(11, 23, 54, 0.82) !important;
+        border: 1px solid rgba(110, 152, 255, 0.28) !important;
+        border-radius: 14px !important;
+    }
 
-        .result-box strong {
-            font-weight: 700;
-            color: #9EE3F0;
-        }
+    .stButton > button {
+        background: linear-gradient(135deg, #1b49c8 0%, #132e7a 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(145, 182, 255, 0.42) !important;
+        border-radius: 12px !important;
+        font-weight: 700 !important;
+        padding: 0.55rem 1.3rem !important;
+    }
 
-        /* الأزرار */
-        .stButton > button {
-            background: linear-gradient(135deg, #2D6880 0%, #1F4E63 100%);
-            color: #FFFFFF;
-            border: 1.5px solid rgba(121, 212, 230, 0.55);
-            border-radius: 14px;
-            padding: 11px 20px;
-            font-family: 'Almarai', 'IBM Plex Sans Arabic', sans-serif;
-            font-size: 15px;
-            font-weight: 700;
-            width: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            text-align: center;
-            transition: all 0.2s ease;
-        }
+    .stButton > button:hover {
+        background: linear-gradient(135deg, #255be8 0%, #193b9c 100%) !important;
+        border-color: #a3c6ff !important;
+    }
 
-        .stButton > button:hover {
-            background: linear-gradient(135deg, #387C98 0%, #265D75 100%);
-            border-color: #9EE3F0;
-            color: #FFFFFF;
-        }
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+    }
 
-        .team-credit {
-            text-align: center;
-            font-size: 14.5px;
-            font-weight: 700;
-            color: #B7D3DE;
-            margin-top: 34px;
-        }
+    .stTabs [data-baseweb="tab"] {
+        background-color: #0b1633 !important;
+        color: #b7c8f5 !important;
+        border-radius: 10px 10px 0 0 !important;
+        border: 1px solid rgba(108, 150, 255, 0.24) !important;
+        padding: 8px 18px !important;
+        font-weight: 700 !important;
+    }
+
+    .stTabs [aria-selected="true"] {
+        background: linear-gradient(135deg, #183475 0%, #10224f 100%) !important;
+        color: #ffffff !important;
+        border-bottom: 2px solid #5c90ff !important;
+    }
+
+    .team-credit {
+        text-align: center;
+        color: #a9bef0 !important;
+        font-size: 0.95rem;
+        margin-top: 28px;
+        padding: 14px;
+        border-top: 1px solid rgba(108, 150, 255, 0.22);
+        background-color: rgba(10, 21, 50, 0.72);
+        border-radius: 12px;
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-SAMPLE_MESSAGES = {
-    "اختر مثالاً جاهزاً...": "",
-    "رسالة بنك مزيفة": "عاجل: تم إيقاف بطاقتك البنكية مؤقتاً. حدث بياناتك فوراً عبر الرابط: http://bit-secure-update.xyz لتجنب إغلاق الحساب.",
-    "شحنة مشبوهة": "شركة الشحن: طردك بانتظار سداد رسوم جمركية 9 ريال خلال ساعتين وإلا سيتم إرجاعه. ادخل هنا: http://track-parcel-fee.info",
-    "رسالة عادية": "يعطيك العافية، مررت على السوق اليوم والأسعار مناسبة، إذا احتجت شيء خبرني قبل المغرب.",
+
+def normalize_arabic(text: str) -> str:
+    """يوحّد الحروف العربية الشائعة في الكتابة (أ/إ/آ -> ا، ة -> ه، ى -> ي)."""
+    text = text.lower()
+    text = re.sub(r"[إأآا]", "ا", text)
+    text = re.sub(r"ة", "ه", text)
+    text = re.sub(r"ى", "ي", text)
+    return text
+
+
+SENSITIVE_PATTERNS = {
+    "رقم الهوية أو الإقامة": [
+        r"هويه",
+        r"الهويه",
+        r"هويتك",
+        r"الاقامه",
+        r"اقامه",
+        r"اقامتك",
+        r"\bnational\s*id\b",
+        r"\biqama\b",
+    ],
+    "بيانات البطاقة البنكية": [
+        r"بطاقه",
+        r"البطاقه",
+        r"بطاقتك",
+        r"بطاقه\s*البنك",
+        r"بطاقه\s*الصراف",
+        r"مدي",
+        r"فيزا",
+        r"ماستر",
+        r"\bcvv\b|\bcvc\b",
+        r"تاريخ\s*الانتهاء",
+        r"\bcard\b",
+    ],
+    "بيانات الجواز": [
+        r"جواز",
+        r"الجواز",
+        r"جواز\s*السفر",
+        r"جوازك",
+        r"\bpassport\b",
+    ],
+    "كلمات المرور / الباسوردات": [
+        r"كلمه\s*(المرور|السر)",
+        r"باسورد",
+        r"باسوورد",
+        r"رمز\s*(التحقق|الدخول|المرور)",
+        r"رقم\s*سري",
+        r"\bpassword\b|\bpasscode\b|\botp\b",
+    ],
 }
 
 
-def analyze_message(text: str) -> dict:
-    clean = text.strip()
-    score = 12
-    reasons = []
+def analyze_message_risk(text: str) -> dict:
+    """يحلل الرسالة ويكتشف طلب البيانات الحساسة ويرفع نسبة الانتحال إلى 85% كحد أدنى."""
+    raw_text = (text or "").strip()
+    if not raw_text:
+        return {
+            "score": 0,
+            "is_alert": False,
+            "categories": [],
+            "warning": "",
+        }
 
-    if any(k in clean for k in ["رابط", "http://", "https://"]):
-        score += 36
-        reasons.append("وجود رابط خارجي قد يقود إلى صفحة انتحال أو سرقة بيانات.")
-    if any(k in clean for k in ["عاجل", "فوراً", "خلال ساعتين", "إيقاف"]):
-        score += 30
-        reasons.append("استخدام أسلوب الاستعجال والضغط الزمني لدفع المستهلك لتصرف سريع.")
-    if any(k in clean for k in ["بطاقتك", "رسوم", "تحديث بيانات", "رقم سري"]):
-        score += 20
-        reasons.append("طلب تفاعل مالي أو بيانات حساسة عبر رسالة نصية.")
+    norm_text = normalize_arabic(raw_text)
+    detected = []
 
-    score = min(score, 96)
+    for label, patterns in SENSITIVE_PATTERNS.items():
+        if any(re.search(pat, norm_text, flags=re.IGNORECASE) for pat in patterns):
+            detected.append(label)
 
-    if score >= 70:
-        level = "احتمال نصب مرتفع"
-        advice = "لا تضغط على أي رابط، ولا تشارك أي بيانات مالية أو رموز تحقق، وتواصل مع الجهة عبر قناتها الرسمية."
-    elif score >= 40:
-        level = "رسالة مشبوهة — يلزم التحقق"
-        advice = "تحقق من صحة الرسالة من مصدر مستقل قبل دفع أي رسوم أو إدخال بيانات."
-    else:
-        level = "تبدو طبيعية ومطمئنة"
-        advice = "لا تظهر مؤشرات احتيال بارزة، ومع ذلك احرص دائماً على حماية بياناتك الشخصية."
+    if detected:
+        score = min(98, 85 + (len(detected) - 1) * 4)
+        warning = (
+            "تحذير أمني عاجل: هذه الرسالة تطلب بيانات حساسة؛ يُعد ذلك مؤشراً على محاولة انتحال بنسبة 85% فأعلى. "
+            "يُحذر بشدة من تداول أو مشاركة رقم الهوية أو بيانات البطاقة أو الجواز أو الباسوردات مع أي جهة."
+        )
+        return {
+            "score": score,
+            "is_alert": True,
+            "categories": detected,
+            "warning": warning,
+        }
 
-    if not reasons:
-        reasons.append("لا توجد روابط مشبوهة أو عبارات استعجال واحتيال شائعة في النص.")
-
-    return {"score": score, "level": level, "reasons": reasons, "advice": advice}
-
-
-def analyze_image(img: Image.Image) -> dict:
-    width, height = img.size
-    reasons = [
-        f"أبعاد الصورة {width}×{height} بكسل؛ يُنصح بفحص الإضاءة والظلال والتفاصيل الدقيقة داخل الصورة.",
-        "تحقق من تناسق الظلال، ودقة الخطوط الصغيرة، وعدم وجود تشوهات أو مبالغة بصرية مضللة للمستهلك.",
-    ]
     return {
-        "score": 45,
-        "level": "تقييم مبدئي — يحتاج تحقق بصري أو ربط نموذج AI",
-        "reasons": reasons,
-        "advice": "قارن صورة المنتج بصور حقيقية ومراجعات موثوقة قبل الشراء.",
+        "score": 15,
+        "is_alert": False,
+        "categories": [],
+        "warning": "لم يتم رصد طلب مباشر لرقم الهوية أو البطاقة أو الجواز أو الباسوردات في النص المدخل، ومع ذلك يُنصح بالتحقق من مصدر الرسالة.",
     }
 
 
-if "msg_input" not in st.session_state:
-    st.session_state.msg_input = ""
+def format_saudi_phone(phone: str) -> str:
+    """ينسق رقم الجوال السعودي إلى الصيغة الدولية."""
+    clean_phone = (phone or "").strip().replace(" ", "")
+    if clean_phone.startswith("05") and len(clean_phone) == 10:
+        return "+966" + clean_phone[1:]
+    if clean_phone.startswith("5") and len(clean_phone) == 9:
+        return "+966" + clean_phone
+    return clean_phone
+
+
+def build_sms_link(phone: str, message: str) -> str:
+    """ينشئ رابط SMS مباشر يفتح تطبيق الرسائل على الجوال بنص التنبيه جاهزاً."""
+    formatted_phone = format_saudi_phone(phone)
+    encoded_body = urllib.parse.quote(message)
+    return f"sms:{formatted_phone}?body={encoded_body}"
+
+
+def notify_son(son_name: str, son_contact: str, analysis: dict, auto_send: bool) -> dict:
+    """يجهز تنبيه الابن ويسجله في سجل البلاغات ويولّد رابط إرسال SMS مباشر."""
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+    name = (son_name or "").strip() or "الابن"
+    raw_contact = (son_contact or "").strip()
+    formatted_contact = format_saudi_phone(raw_contact) or "غير محدد"
+    cats = "، ".join(analysis.get("categories", []))
+
+    msg = (
+        f"تنبيه أمني من حمايتك إلى {name} ({formatted_contact}) بتاريخ {timestamp}: "
+        f"تم رصد رسالة تطلب ({cats}) بنسبة انتحال {analysis['score']}% وتم تحذير المستخدم من تداول هذه البيانات."
+    )
+
+    if auto_send and raw_contact:
+        status = "تم تجهيز البلاغ وتفعيل إشعار الابن"
+    elif raw_contact:
+        status = "تم تسجيل التنبيه للابن"
+    else:
+        status = "تم تسجيل التنبيه في السجل (أدخل رقم جوال الابن لتفعيل زر الرسالة المباشرة)"
+
+    sms_url = build_sms_link(raw_contact, msg) if raw_contact else ""
+
+    alert_entry = {
+        "time": timestamp,
+        "son": name,
+        "phone": formatted_contact,
+        "categories": cats,
+        "score": analysis["score"],
+        "message": msg,
+    }
+    st.session_state["alerts_log"].insert(0, alert_entry)
+
+    return {
+        "status": status,
+        "message": msg,
+        "sms_url": sms_url,
+    }
+
+
+def analyze_fake_image(img: Image.Image) -> dict:
+    """فحص أولي لخصائص الصورة لتقدير احتمالية التلاعب أو التزييف."""
+    width, height = img.size
+    img_format = img.format or "غير معروف"
+    exif_data = img.getexif()
+    has_exif = bool(exif_data)
+
+    reasons = []
+    suspicion = 20
+
+    if not has_exif:
+        reasons.append("الصورة تفتقر إلى بيانات الكاميرا/الوصف (EXIF)، وهو أمر شائع في الصور المعاد حفظها أو المولدة.")
+        suspicion += 25
+
+    if width < 300 or height < 300:
+        reasons.append("دقة الصورة منخفضة جداً، مما قد يُستخدم لإخفاء آثار التعديل أو التزييف.")
+        suspicion += 15
+
+    if img_format.upper() == "WEBP" and not has_exif:
+        reasons.append("صيغة WEBP بدون بيانات وصفية تُستخدم بكثرة في الصور المنقولة أو المولدة رقمياً.")
+        suspicion += 10
+
+    suspicion = min(suspicion, 85)
+    if not reasons:
+        reasons.append("الخصائص الأساسية للصورة تبدو طبيعية مبدئياً، ويُفضل التحقق من المصدر إذا كانت مرتبطة برسالة مشبوهة.")
+
+    return {
+        "suspicion": suspicion,
+        "width": width,
+        "height": height,
+        "format": img_format,
+        "has_exif": has_exif,
+        "reasons": reasons,
+    }
+
 
 st.markdown(
     """
-    <div class="hero-box">
-        <h1>حمايتك — تحقق من الرسائل والصور قبل أن تقع في الخداع</h1>
-        <p>أداة تساعد المستهلك على فحص الرسائل المشبوهة والتنبه للصور المزيفة أو المولّدة بالذكاء الاصطناعي.</p>
+    <div class="navy-banner">
+        <h1>حمايتك | فحص الرسائل والصور المزيفة</h1>
+        <p>نظام ذكي لكشف محاولات الانتحال وطلب البيانات الحساسة وفحص الصور المزيفة مع تنبيه فوري للابن</p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-tab1, tab2 = st.tabs(["فحص رسالة نصية", "فحص صورة مزيفة بالـ AI"])
+with st.expander("أخبر ابني | إعدادات تنبيه الابن عند رصد محاولة انتحال", expanded=True):
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        son_name = st.text_input("اسم الابن", placeholder="مثال: عبدالله")
+    with c2:
+        son_contact = st.text_input("رقم جوال الابن", placeholder="05xxxxxxxx")
+    with c3:
+        auto_notify = st.checkbox("إبلاغ الابن تلقائياً عند الانتحال 85%+", value=True)
 
-with tab1:
-    st.markdown('<div class="right-heading">أدخل نص الرسالة للتحقق</div>', unsafe_allow_html=True)
+tab_msg, tab_img, tab_log = st.tabs(["فحص الرسائل", "فحص الصور المزيفة", "سجل بلاغات الابن"])
 
-    col_s1, col_s2 = st.columns([3.5, 1])
-    with col_s1:
-        selected_sample = st.selectbox(
-            "أمثلة جاهزة:",
-            list(SAMPLE_MESSAGES.keys()),
-            label_visibility="collapsed",
-        )
-    with col_s2:
-        if st.button("تعبئة المثال") and selected_sample != "اختر مثالاً جاهزاً...":
-            st.session_state.msg_input = SAMPLE_MESSAGES[selected_sample]
-            st.rerun()
-
-    st.markdown('<div class="right-heading">نص الرسالة:</div>', unsafe_allow_html=True)
-    user_msg = st.text_area(
-        "نص الرسالة:",
-        key="msg_input",
-        height=135,
-        placeholder="الصق هنا نص الرسالة التي وصلتك...",
-        label_visibility="collapsed",
+with tab_msg:
+    msg_text = st.text_area(
+        "أدخل نص الرسالة لفحصها",
+        height=145,
+        placeholder="اكتب أو الصق الرسالة هنا للتحقق من طلب رقم الهوية أو بيانات البطاقة أو الجواز أو الباسوردات...",
     )
-
-    _, col_btn, _ = st.columns([1.2, 1.8, 1.2])
-    with col_btn:
-        check_msg = st.button("فحص الرسالة الآن", key="btn_msg")
-
-    if check_msg:
-        if not user_msg.strip():
-            st.warning("الرجاء إدخال نص رسالة أولاً.")
-        else:
-            res = analyze_message(user_msg)
-            st.progress(res["score"] / 100)
+    if st.button("فحص الرسالة", key="btn_check_msg"):
+        res = analyze_message_risk(msg_text)
+        if res["is_alert"]:
+            badges = "".join(f'<span class="navy-badge">{c}</span>' for c in res["categories"])
             st.markdown(
                 f"""
-                <div class="result-box">
-                    <h4>النتيجة: {res['level']} ({res['score']}%)</h4>
-                    <p><strong>الأسباب:</strong></p>
-                    <ul>{''.join([f'<li>{r}</li>' for r in res['reasons']])}</ul>
-                    <p><strong>النصيحة:</strong> {res['advice']}</p>
+                <div class="navy-danger">
+                    <h3>نسبة الانتحال: {res["score"]}%</h3>
+                    <p>{res["warning"]}</p>
+                    <div><strong>البيانات المطلوبة:</strong><br>{badges}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            son_res = notify_son(
+                son_name=son_name,
+                son_contact=son_contact,
+                analysis=res,
+                auto_send=auto_notify,
+            )
+            sms_button_html = ""
+            if son_res["sms_url"]:
+                sms_button_html = (
+                    f'<br><a class="sms-action-btn" href="{son_res["sms_url"]}">'
+                    f"فتح تطبيق الرسائل لإرسال التنبيه إلى {son_name.strip() or 'الابن'}</a>"
+                )
+            st.markdown(
+                f"""
+                <div class="navy-son-alert">
+                    <strong>أخبر ابني — {son_res["status"]}:</strong><br>
+                    <span>{son_res["message"]}</span>
+                    {sms_button_html}
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                f"""
+                <div class="navy-safe">
+                    <strong>نسبة الانتحال: {res["score"]}%</strong>
+                    <p>{res["warning"]}</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
-with tab2:
-    st.markdown(
-        '<div class="right-heading">ارفع صورة لفحص احتمالية التزييف بالذكاء الاصطناعي</div>',
-        unsafe_allow_html=True,
-    )
-
-    uploaded_file = st.file_uploader(
-        "اختر صورة للفحص (JPG, PNG, WEBP):",
+with tab_img:
+    uploaded_img = st.file_uploader(
+        "ارفع الصورة المراد فحصها (JPG, PNG, WEBP)",
         type=["jpg", "jpeg", "png", "webp"],
-        key="img_uploader",
     )
+    if uploaded_img is not None:
+        image = Image.open(uploaded_img)
+        st.image(image, caption="الصورة المرفوعة", use_container_width=True)
 
-    if uploaded_file is not None:
-        image = Image.open(uploaded_file)
-        col_img, col_info = st.columns([1, 1.3])
+        if st.button("فحص الصورة المزيفة", key="btn_check_img"):
+            img_res = analyze_fake_image(image)
+            box_class = "navy-danger" if img_res["suspicion"] >= 60 else "navy-safe"
+            bullets = "".join(f"<li>{r}</li>" for r in img_res["reasons"])
+            exif_label = "موجودة" if img_res["has_exif"] else "غير موجودة"
+            st.markdown(
+                f"""
+                <div class="{box_class}">
+                    <h3>مؤشر الاشتباه في التزييف/التعديل: {img_res["suspicion"]}%</h3>
+                    <p>الأبعاد: {img_res["width"]}×{img_res["height"]} | الصيغة: {img_res["format"]} | البيانات الوصفية EXIF: {exif_label}</p>
+                    <ul>{bullets}</ul>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-        with col_img:
-            st.image(image, caption="الصورة المرفوعة", use_container_width=True)
+with tab_log:
+    logs = st.session_state["alerts_log"]
+    if not logs:
+        st.info("لا توجد بلاغات مسجلة حتى الآن. عند رصد أي رسالة تطلب بيانات حساسة ستظهر هنا تلقائياً.")
+    else:
+        if st.button("مسح السجل", key="btn_clear_log"):
+            st.session_state["alerts_log"] = []
+            st.rerun()
+        for item in logs:
+            st.markdown(
+                f"""
+                <div class="log-item">
+                    <strong>الوقت:</strong> {item["time"]} | <strong>المستلم:</strong> {item["son"]} ({item["phone"]}) | <strong>نسبة الانتحال:</strong> {item["score"]}%<br>
+                    <span>{item["message"]}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-        with col_info:
-            if st.button("فحص الصورة الآن", key="btn_img"):
-                img_res = analyze_image(image)
-                st.progress(img_res["score"] / 100)
-                st.markdown(
-                    f"""
-                    <div class="result-box">
-                        <h4>التقييم: {img_res['level']} ({img_res['score']}%)</h4>
-                        <p><strong>نقاط الفحص:</strong></p>
-                        <ul>{''.join([f'<li>{r}</li>' for r in img_res['reasons']])}</ul>
-                        <p><strong>النصيحة:</strong> {img_res['advice']}</p>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-
-st.markdown( 
+st.markdown(
     '<div class="team-credit"><strong>تم تطوير الموقع عن طريق فريق سمو</strong></div>',
     unsafe_allow_html=True,
 )
